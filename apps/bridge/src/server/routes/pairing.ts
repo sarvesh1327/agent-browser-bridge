@@ -17,8 +17,8 @@ export function createPairingRoutes(pairingManager: PairingManager, auditLogger:
       return;
     }
 
-    const { extensionId, clientName } = parsed.data;
-    const result = pairingManager.startPairing(extensionId, clientName);
+    const { extensionId, clientName, clientType } = parsed.data;
+    const result = pairingManager.startPairing(extensionId, clientName, clientType || 'extension_user');
 
     auditLogger.logPairingStarted(extensionId);
 
@@ -27,7 +27,12 @@ export function createPairingRoutes(pairingManager: PairingManager, auditLogger:
     console.log(`   Code: ${result.pairingCode}`);
     console.log(`   Expires: ${result.expiresAt}\n`);
 
-    res.json(result);
+    // SECURITY: never return pairing code over HTTP
+    res.json({
+      pairingSessionId: result.pairingSessionId,
+      expiresAt: result.expiresAt,
+      bridgeId: pairingManager.getBridgeId(),
+    });
   });
 
   /**
@@ -52,10 +57,15 @@ export function createPairingRoutes(pairingManager: PairingManager, auditLogger:
 
     auditLogger.logPairingConfirmed(req.body.extensionId || 'unknown');
     console.log('\n✅ Extension paired successfully!');
-    console.log('🔑 YOUR BRIDGE TOKEN (for MCP and CLI):');
+    console.log('🔑 EXTENSION TOKEN (stored in extension):');
     console.log(`   ${result.accessToken}\n`);
+    console.log('🤖 MCP AGENT TOKEN (read-only approvals; can build after approval):');
+    console.log(`   ${result.mcpAgentToken}\n`);
+    console.log('🛠️  CLI ADMIN TOKEN (full access):');
+    console.log(`   ${result.cliAdminToken}\n`);
 
-    res.json(result);
+    // SECURITY: only return extension token to the caller
+    res.json({ accessToken: result.accessToken, bridgeId: result.bridgeId });
   });
 
   return router;

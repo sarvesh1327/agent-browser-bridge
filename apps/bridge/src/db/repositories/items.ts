@@ -10,8 +10,8 @@ export class ItemsRepository {
     const now = new Date().toISOString();
 
     this.db.prepare(`
-      INSERT INTO items (id, source_type, source_uri, external_id, domain, title, author, captured_at, raw_text, raw_json, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO items (id, source_type, source_uri, external_id, domain, title, author, captured_at, raw_text, raw_json, clean_json, redaction_summary_json, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       payload.sourceType,
@@ -23,6 +23,8 @@ export class ItemsRepository {
       payload.capturedAt,
       payload.rawText,
       payload.rawJson ? JSON.stringify(payload.rawJson) : null,
+      payload.cleanCapture ? JSON.stringify(payload.cleanCapture) : null,
+      payload.redactionSummary ? JSON.stringify(payload.redactionSummary) : null,
       'new'
     );
 
@@ -36,6 +38,8 @@ export class ItemsRepository {
       capturedAt: payload.capturedAt,
       rawText: payload.rawText,
       rawJson: payload.rawJson,
+      cleanCapture: payload.cleanCapture as any,
+      redactionSummary: payload.redactionSummary as any,
       status: 'new',
     };
   }
@@ -79,6 +83,8 @@ export class ItemsRepository {
       capturedAt: row.captured_at,
       rawText: row.raw_text || undefined,
       rawJson: row.raw_json ? JSON.parse(row.raw_json) : undefined,
+      cleanCapture: row.clean_json ? JSON.parse(row.clean_json) : undefined,
+      redactionSummary: row.redaction_summary_json ? JSON.parse(row.redaction_summary_json) : undefined,
       status: row.status,
     };
   }

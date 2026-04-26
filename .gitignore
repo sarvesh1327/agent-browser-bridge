@@ -11,3 +11,4 @@ coverage/
 .turbo/
 apps/bridge/workspace/
 docs/*
+!docs/AGENT_BRIDGE_WEBHOOK_CONTRACT.md

@@ -13,8 +13,10 @@ describe('PairingManager', () => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS paired_clients (
         id TEXT PRIMARY KEY,
-        extension_id TEXT NOT NULL,
+        extension_id TEXT,
         client_name TEXT NOT NULL,
+        client_type TEXT NOT NULL DEFAULT 'extension_user',
+        scopes_json TEXT NOT NULL,
         token_hash TEXT NOT NULL,
         bridge_id TEXT NOT NULL,
         created_at TEXT NOT NULL,

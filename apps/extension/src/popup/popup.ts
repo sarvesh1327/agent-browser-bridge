@@ -94,6 +94,7 @@ async function sendCapture(draft: any) {
       rawText: draft.visibleText,
       capturedAt: draft.capturedAt,
       rawJson: draft.metadata,
+      cleanCapture: draft.cleanCapture,
     };
     await sendMessage({ type: 'CAPTURE_PAGE', payload });
     showFeedback('Captured successfully! ✅', 'success');
@@ -204,19 +205,63 @@ async function showApprovals() {
   try {
     const data = await sendMessage({ type: 'GET_APPROVALS' });
     const list = $('approvals-list');
-    list.innerHTML = '';
+    list.textContent = '';
     if (!data.approvals?.length) {
-      list.innerHTML = '<p class="info">No pending approvals</p>';
+      const p = document.createElement('p');
+      p.className = 'info';
+      p.textContent = 'No pending approvals';
+      list.appendChild(p);
     } else {
       for (const a of data.approvals) {
         const div = document.createElement('div');
         div.className = 'approval-item';
-        div.innerHTML = `
-          <div class="label">${a.actionClass} — ${a.domainScope || 'global'}</div>
-          <div class="approval-actions">
-            <button class="btn btn-success" data-id="${a.id}" data-decision="allow_once">Allow</button>
-            <button class="btn btn-outline" data-id="${a.id}" data-decision="deny">Deny</button>
-          </div>`;
+        const label = document.createElement('div');
+        label.className = 'label';
+        const title = a.proposal?.title || a.item?.title || '(untitled)';
+        const proposalType = a.proposal?.proposalType || 'unknown';
+        const domain = a.item?.domain || a.domainScope || 'global';
+        label.textContent = `${title} — ${proposalType} — ${domain}`;
+
+        if (a.item?.sourceUri) {
+          const src = document.createElement('div');
+          src.className = 'info';
+          src.textContent = a.item.sourceUri;
+          div.appendChild(src);
+        }
+
+        if (Array.isArray(a.previewPaths) && a.previewPaths.length) {
+          const p = document.createElement('div');
+          p.className = 'info';
+          p.textContent = `Will write: ${a.previewPaths[0]}`;
+          div.appendChild(p);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'approval-actions';
+
+        const allowBtn = document.createElement('button');
+        allowBtn.className = 'btn btn-success';
+        allowBtn.dataset.id = a.id;
+        allowBtn.dataset.decision = 'allow_once';
+        allowBtn.textContent = 'Allow once';
+
+        const allowRunBtn = document.createElement('button');
+        allowRunBtn.className = 'btn btn-success';
+        allowRunBtn.dataset.id = a.id;
+        allowRunBtn.dataset.decision = 'allow_run';
+        allowRunBtn.textContent = 'Allow run';
+
+        const denyBtn = document.createElement('button');
+        denyBtn.className = 'btn btn-outline';
+        denyBtn.dataset.id = a.id;
+        denyBtn.dataset.decision = 'deny';
+        denyBtn.textContent = 'Deny';
+
+        actions.appendChild(allowBtn);
+        actions.appendChild(allowRunBtn);
+        actions.appendChild(denyBtn);
+        div.appendChild(label);
+        div.appendChild(actions);
+
         div.querySelectorAll('button').forEach(btn => {
           btn.addEventListener('click', async () => {
             const id = btn.dataset.id!;

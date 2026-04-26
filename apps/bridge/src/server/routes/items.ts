@@ -5,6 +5,7 @@ import type { ScoresRepository } from '../../db/repositories/scores.js';
 import type { AuditLogger } from '../../audit/auditLogger.js';
 import { classify } from '../../classifiers/classifier.js';
 import { computeScore } from '../../classifiers/scorer.js';
+import { requireScopes } from '../../auth/tokens.js';
 
 export function createItemRoutes(
   itemsRepo: ItemsRepository,
@@ -18,7 +19,7 @@ export function createItemRoutes(
    * GET /api/items
    * List items with optional status filter.
    */
-  router.get('/items', (req, res) => {
+  router.get('/items', requireScopes(['item:read']), (req, res) => {
     const status = req.query.status as string | undefined;
     const limit = parseInt(req.query.limit as string || '50', 10);
     const offset = parseInt(req.query.offset as string || '0', 10);
@@ -31,7 +32,7 @@ export function createItemRoutes(
    * GET /api/items/:id
    * Get a single item with its classification and score.
    */
-  router.get('/items/:id', (req, res) => {
+  router.get('/items/:id', requireScopes(['item:read']), (req, res) => {
     const item = itemsRepo.getById(req.params.id);
     if (!item) {
       res.status(404).json({ error: 'Item not found' });
@@ -48,7 +49,7 @@ export function createItemRoutes(
    * POST /api/items/:id/classify
    * Classify and score an item.
    */
-  router.post('/items/:id/classify', async (req, res) => {
+  router.post('/items/:id/classify', requireScopes(['item:read']), async (req, res) => {
     try {
       const item = itemsRepo.getById(req.params.id);
       if (!item) {

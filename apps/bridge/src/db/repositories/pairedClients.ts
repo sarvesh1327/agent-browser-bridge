@@ -2,8 +2,10 @@ import type Database from 'better-sqlite3';
 
 export interface PairedClientRecord {
   id: string;
-  extension_id: string;
+  extension_id: string | null;
   client_name: string;
+  client_type: 'extension_user' | 'mcp_agent' | 'cli_admin';
+  scopes_json: string;
   token_hash: string;
   bridge_id: string;
   created_at: string;
@@ -17,9 +19,9 @@ export class PairedClientsRepository {
   create(client: PairedClientRecord): void {
     this.db.prepare(`
       INSERT INTO paired_clients (
-        id, extension_id, client_name, token_hash, bridge_id, created_at
+        id, extension_id, client_name, client_type, scopes_json, token_hash, bridge_id, created_at
       ) VALUES (
-        @id, @extension_id, @client_name, @token_hash, @bridge_id, @created_at
+        @id, @extension_id, @client_name, @client_type, @scopes_json, @token_hash, @bridge_id, @created_at
       )
     `).run(client);
   }
@@ -39,10 +41,29 @@ export class PairedClientsRepository {
     `).run(new Date().toISOString(), id);
   }
 
+  getById(id: string): PairedClientRecord | null {
+    return this.db.prepare('SELECT * FROM paired_clients WHERE id = ?').get(id) as PairedClientRecord | null;
+  }
+
+  rotateToken(id: string, newTokenHash: string): void {
+    this.db.prepare(
+      `UPDATE paired_clients
+       SET token_hash = ?, revoked_at = NULL
+       WHERE id = ?`
+    ).run(newTokenHash, id);
+  }
+
   listActive(): PairedClientRecord[] {
     return this.db.prepare(`
       SELECT * FROM paired_clients
       WHERE revoked_at IS NULL
+    `).all() as PairedClientRecord[];
+  }
+
+  listAll(): PairedClientRecord[] {
+    return this.db.prepare(`
+      SELECT * FROM paired_clients
+      ORDER BY created_at DESC
     `).all() as PairedClientRecord[];
   }
 
