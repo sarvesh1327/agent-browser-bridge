@@ -36,8 +36,12 @@ export class ProposalsRepository {
     return rows.map(this.rowToProposal);
   }
 
-  updateStatus(id: string, status: ProposalStatus) {
-    this.db.prepare('UPDATE proposals SET status = ? WHERE id = ?').run(status, id);
+  updateStatus(id: string, status: ProposalStatus, specMd?: string) {
+    if (specMd !== undefined) {
+      this.db.prepare('UPDATE proposals SET status = ?, spec_md = ? WHERE id = ?').run(status, specMd, id);
+    } else {
+      this.db.prepare('UPDATE proposals SET status = ? WHERE id = ?').run(status, id);
+    }
   }
 
   private rowToProposal(row: any): Proposal {

@@ -44,6 +44,13 @@ export function createApprovalRoutes(
       return;
     }
 
+    if (parsed.data.editedSpecMd && approval.proposalId) {
+      const proposal = proposalsRepo.getById(approval.proposalId);
+      if (proposal) {
+        proposalsRepo.updateStatus(proposal.id, proposal.status, parsed.data.editedSpecMd);
+      }
+    }
+
     approvalsRepo.respond(req.params.id, parsed.data.decision);
     auditLogger.logApprovalDecision(req.params.id, parsed.data.decision, 'user');
 

@@ -37,6 +37,20 @@
       <hr />
       <button id="btn-view-approvals" class="btn btn-outline">🗳️ Approvals <span id="approval-count" class="badge">0</span></button>
     </section>
+    <section id="preview-section" class="hidden">
+      <h2>Capture Preview</h2>
+      <div class="approval-item">
+        <div class="label">Domain: <span id="preview-domain"></span></div>
+        <div class="label">Title: <span id="preview-title"></span></div>
+        <div class="label">Mode: <span id="preview-mode"></span></div>
+        <div class="label">Characters: <span id="preview-chars"></span></div>
+        <div class="label" id="preview-risk-warnings" style="color: var(--warning); margin-top: 4px;"></div>
+      </div>
+      <textarea id="preview-snippet" readonly rows="5" style="width:100%; font-size:11px; margin-bottom:8px; background:var(--surface); color:var(--text); border:1px solid #333; padding:4px; border-radius:4px;"></textarea>
+      <button id="btn-send-capture" class="btn btn-success">Send</button>
+      <button id="btn-redact-send-capture" class="btn btn-primary">Redact & Send</button>
+      <button id="btn-cancel-capture" class="btn btn-outline">Cancel</button>
+    </section>
     <section id="approvals-list-section" class="hidden">
       <h2>Pending Approvals</h2>
       <div id="approvals-list"></div>

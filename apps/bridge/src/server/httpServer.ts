@@ -31,11 +31,6 @@ export function createServer(db: Database.Database, workspaceDir: string): expre
     credentials: true,
   }));
 
-  // Shared services
-  const pairingManager = new PairingManager();
-  const auditLogger = new AuditLogger(db);
-  const policyEngine = new PolicyEngine();
-
   // Create repositories
   const itemsRepo = new repos.ItemsRepository(db);
   const classificationsRepo = new repos.ClassificationsRepository(db);
@@ -44,6 +39,12 @@ export function createServer(db: Database.Database, workspaceDir: string): expre
   const approvalsRepo = new repos.ApprovalsRepository(db);
   const artifactsRepo = new repos.ArtifactsRepository(db);
   const runsRepo = new repos.RunsRepository(db);
+  const pairedClientsRepo = new repos.PairedClientsRepository(db);
+
+  // Shared services
+  const pairingManager = new PairingManager(pairedClientsRepo);
+  const auditLogger = new AuditLogger(db);
+  const policyEngine = new PolicyEngine();
 
   // Health check (no auth required)
   app.get('/health', (_req, res) => {

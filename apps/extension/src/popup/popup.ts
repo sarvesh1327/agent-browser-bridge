@@ -66,6 +66,42 @@ function setupListeners() {
     $('approvals-list-section').classList.add('hidden');
     $('actions-section').classList.remove('hidden');
   });
+  $('btn-send-capture').addEventListener('click', async () => {
+    if (!currentCaptureDraft) return;
+    await sendCapture(currentCaptureDraft);
+  });
+  $('btn-redact-send-capture').addEventListener('click', async () => {
+    if (!currentCaptureDraft) return;
+    const { text, summary } = redactText(currentCaptureDraft.visibleText);
+    currentCaptureDraft.visibleText = text;
+    currentCaptureDraft.metadata = { redactionSummary: summary };
+    await sendCapture(currentCaptureDraft);
+  });
+  $('btn-cancel-capture').addEventListener('click', () => {
+    currentCaptureDraft = null;
+    $('preview-section').classList.add('hidden');
+    $('actions-section').classList.remove('hidden');
+  });
+}
+
+async function sendCapture(draft: any) {
+  try {
+    const payload = {
+      sourceType: draft.mode === 'visible_thread' ? 'visible_thread' : draft.mode === 'selection' ? 'selection' : 'page_capture',
+      sourceUri: draft.url,
+      domain: draft.domain,
+      title: draft.title,
+      rawText: draft.visibleText,
+      capturedAt: draft.capturedAt,
+      rawJson: draft.metadata,
+    };
+    await sendMessage({ type: 'CAPTURE_PAGE', payload });
+    showFeedback('Captured successfully! ✅', 'success');
+    $('preview-section').classList.add('hidden');
+    $('actions-section').classList.remove('hidden');
+  } catch (err) {
+    showFeedback('Failed to send: ' + (err as Error).message, 'error');
+  }
 }
 
 async function startPairing() {
@@ -91,13 +127,51 @@ async function confirmPairing() {
   }
 }
 
+import { redactText } from '@agent-bridge/common';
+
+let currentCaptureDraft: any = null;
+
+async function executeExtractor(tabId: number, method: 'extractPageContent' | 'extractSelection' | 'extractVisibleThread') {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  const results = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (methodName) => (window as any).AgentExtractor[methodName](),
+    args: [method]
+  });
+  return results[0].result;
+}
+
+function showPreview(draft: any) {
+  currentCaptureDraft = draft;
+  
+  $('preview-domain').textContent = draft.domain || '—';
+  $('preview-title').textContent = draft.title || '—';
+  $('preview-mode').textContent = draft.mode;
+  
+  const text = draft.visibleText || '';
+  $('preview-chars').textContent = String(text.length);
+  
+  const { summary } = redactText(text);
+  const warningsEl = $('preview-risk-warnings');
+  if (summary.applied) {
+    const rules = summary.rules.map(r => `${r.name}(${r.count})`).join(', ');
+    warningsEl.textContent = `Risks: ${rules}`;
+  } else {
+    warningsEl.textContent = 'No obvious risks detected';
+  }
+  
+  $('preview-snippet').textContent = text.slice(0, 500) + (text.length > 500 ? '...' : '');
+  
+  $('actions-section').classList.add('hidden');
+  $('preview-section').classList.remove('hidden');
+}
+
 async function capturePage() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) return;
-    const extracted = await chrome.tabs.sendMessage(tab.id, { type: 'EXTRACT_PAGE' });
-    await sendMessage({ type: 'CAPTURE_PAGE', payload: extracted });
-    showFeedback('Page captured! ✅', 'success');
+    const draft = await executeExtractor(tab.id, 'extractPageContent');
+    showPreview(draft);
   } catch (err) {
     showFeedback('Capture failed: ' + (err as Error).message, 'error');
   }
@@ -107,10 +181,9 @@ async function captureSelection() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) return;
-    const extracted = await chrome.tabs.sendMessage(tab.id, { type: 'EXTRACT_SELECTION' });
-    if (!extracted.rawText) { showFeedback('No text selected', 'error'); return; }
-    await sendMessage({ type: 'CAPTURE_PAGE', payload: extracted });
-    showFeedback('Selection captured! ✅', 'success');
+    const draft = await executeExtractor(tab.id, 'extractSelection');
+    if (!draft.visibleText) { showFeedback('No text selected', 'error'); return; }
+    showPreview(draft);
   } catch (err) {
     showFeedback('Capture failed: ' + (err as Error).message, 'error');
   }
@@ -120,9 +193,8 @@ async function captureThread() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) return;
-    const extracted = await chrome.tabs.sendMessage(tab.id, { type: 'EXTRACT_VISIBLE_THREAD' });
-    await sendMessage({ type: 'CAPTURE_VISIBLE_THREAD', payload: extracted });
-    showFeedback('Thread extracted! ✅', 'success');
+    const draft = await executeExtractor(tab.id, 'extractVisibleThread');
+    showPreview(draft);
   } catch (err) {
     showFeedback('Extraction failed: ' + (err as Error).message, 'error');
   }

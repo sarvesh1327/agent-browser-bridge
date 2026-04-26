@@ -46,7 +46,7 @@ export class ArtifactWriter {
     const date = new Date().toISOString().slice(0, 10);
     const slug = this.safeSlug(item.title || 'untitled');
     const filePath = this.safePath(`notes/${date}-${slug}.md`);
-    this.writeFile(filePath, proposal.specMd);
+    this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
     return [filePath];
   }
 
@@ -58,7 +58,7 @@ export class ArtifactWriter {
     const dir = this.safePath(`briefs/${slug}`);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, 'research-brief.md');
-    this.writeFile(filePath, proposal.specMd);
+    this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
     return [filePath];
   }
 
@@ -70,7 +70,7 @@ export class ArtifactWriter {
     const dir = this.safePath(`skills/${slug}`);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, 'SKILL.md');
-    this.writeFile(filePath, proposal.specMd);
+    this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
     return [filePath];
   }
 
@@ -86,7 +86,7 @@ export class ArtifactWriter {
 
     // README.md
     const readmePath = path.join(dir, 'README.md');
-    this.writeFile(readmePath, proposal.specMd);
+    this.writeFile(readmePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
     paths.push(readmePath);
 
     // design.md
@@ -150,11 +150,13 @@ ${(item.rawText || '').slice(0, 5000)}${(item.rawText || '').length > 5000 ? '\n
    */
   private safeSlug(text: string): string {
     return text
+      .normalize('NFC')
+      .replace(/\0/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
       .replace(/\.\./g, '')
-      .slice(0, 60) || 'untitled';
+      .slice(0, 80) || 'untitled';
   }
 
   /**
@@ -176,9 +178,29 @@ ${(item.rawText || '').slice(0, 5000)}${(item.rawText || '').length > 5000 ? '\n
     return resolved;
   }
 
-  private writeFile(filePath: string, content: string) {
+  private writeFile(filePath: string, content: string, allowOverwrite: boolean = false) {
+    if (!allowOverwrite && fs.existsSync(filePath)) {
+      throw new Error(`File already exists: ${filePath}`);
+    }
     const dir = path.dirname(filePath);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(filePath, content, 'utf-8');
+  }
+
+  private generateFrontmatter(
+    proposal: Proposal,
+    item: Item,
+  ): string {
+    return `---
+source_url: "${item.sourceUri}"
+source_domain: "${item.domain || ''}"
+captured_at: "${item.capturedAt}"
+item_id: "${item.id}"
+proposal_id: "${proposal.id}"
+artifact_type: "${proposal.proposalType}"
+created_at: "${new Date().toISOString()}"
+---
+
+`;
   }
 }
