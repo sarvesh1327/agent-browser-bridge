@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Browser Bridge",
+  "version": "0.1.0",
+  "description": "Local-first browser bridge that lets AI agents safely capture and process web context",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextMenus",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "Agent Browser Bridge"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.db
+*.db-journal
+.env
+.env.local
+*.tgz
+coverage/
+.turbo/
+apps/bridge/workspace/
+docs/*

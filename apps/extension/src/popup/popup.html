@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Browser Bridge</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>🌉 Agent Bridge</h1>
+      <div id="status-indicator" class="status-dot disconnected"></div>
+    </header>
+    <section id="status-section">
+      <p id="status-text">Checking connection...</p>
+    </section>
+    <section id="pairing-section" class="hidden">
+      <button id="btn-start-pairing" class="btn btn-primary">🔗 Pair with Bridge</button>
+      <div id="pairing-flow" class="hidden">
+        <p class="info">Enter the pairing code shown in bridge terminal:</p>
+        <input type="text" id="pairing-code-input" maxlength="6" placeholder="000000" />
+        <input type="hidden" id="pairing-session-id" />
+        <button id="btn-confirm-pairing" class="btn btn-success">Confirm</button>
+      </div>
+    </section>
+    <section id="actions-section" class="hidden">
+      <div id="page-info">
+        <p id="page-title" class="page-title">—</p>
+        <p id="page-domain" class="page-domain">—</p>
+      </div>
+      <div class="button-group">
+        <button id="btn-send-page" class="btn btn-primary">📄 Send this page</button>
+        <button id="btn-send-selection" class="btn btn-secondary">✂️ Send selection</button>
+        <button id="btn-extract-thread" class="btn btn-secondary">🧵 Extract visible thread</button>
+      </div>
+      <hr />
+      <button id="btn-view-approvals" class="btn btn-outline">🗳️ Approvals <span id="approval-count" class="badge">0</span></button>
+    </section>
+    <section id="approvals-list-section" class="hidden">
+      <h2>Pending Approvals</h2>
+      <div id="approvals-list"></div>
+      <button id="btn-back-to-actions" class="btn btn-outline">← Back</button>
+    </section>
+    <div id="feedback" class="feedback hidden"></div>
+  </div>
+  <script src="popup.ts" type="module"></script>
+</body>
+</html>
