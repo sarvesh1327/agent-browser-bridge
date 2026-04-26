@@ -7,6 +7,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import { BRIDGE_BASE_URL } from '@agent-bridge/common';
+import { requiredSectionsBlurb, proposalTemplateMarkdown } from './proposals.js';
 
 const bridgeUrl = process.env.BRIDGE_URL || BRIDGE_BASE_URL;
 let accessToken = process.env.BRIDGE_TOKEN || '';
@@ -112,7 +113,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'proposal_create_custom',
-    description: 'Create a custom proposal authored by the agent.',
+    description: `Create a custom proposal authored by the agent.\n\nRequired markdown sections by proposalType:\n${requiredSectionsBlurb()}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -122,7 +123,7 @@ const MCP_TOOLS = [
           enum: ['note', 'research_brief', 'skill', 'project_seed']
         },
         title: { type: 'string' },
-        specMd: { type: 'string' },
+        specMd: { type: 'string', description: `Markdown spec. Must include required sections:\n${requiredSectionsBlurb()}` },
         rationale: { type: 'string' },
         estimatedEffort: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } }
@@ -131,6 +132,37 @@ const MCP_TOOLS = [
     },
     handler: async (args: any) =>
       bridgeRequest('POST', `/api/items/${args.itemId}/proposals/custom`, args),
+  },
+  {
+    name: 'proposal_template',
+    description: `Return a valid markdown skeleton for a proposalType (use this to avoid missing required sections).\n\nRequired sections:\n${requiredSectionsBlurb()}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        proposalType: { type: 'string', enum: ['note', 'research_brief', 'skill', 'project_seed'] },
+        title: { type: 'string', description: 'Optional title to put in the H1' },
+      },
+      required: ['proposalType'],
+    },
+    handler: async (args: any) => ({
+      proposalType: args.proposalType,
+      templateMd: proposalTemplateMarkdown(args.proposalType, args.title || 'Untitled'),
+    }),
+  },
+  {
+    name: 'proposal_validate_custom',
+    description: 'Validate a custom proposal spec without creating a proposal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        proposalType: { type: 'string', enum: ['note', 'research_brief', 'skill', 'project_seed'] },
+        title: { type: 'string' },
+        specMd: { type: 'string' },
+      },
+      required: ['proposalType', 'title', 'specMd'],
+    },
+    handler: async (args: any) =>
+      bridgeRequest('POST', '/api/proposals/validate_custom', args),
   },
   {
     name: 'proposal_build',
@@ -158,7 +190,7 @@ const MCP_TOOLS = [
       required: ['proposalId'],
     },
     handler: async (args: any) =>
-      bridgeRequest('GET', `/api/proposals/${args.proposalId}`),
+      bridgeRequest('GET', `/api/proposals/${args.proposalId}/artifacts`),
   },
   {
     name: 'browser_capture_current_page',

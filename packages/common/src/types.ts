@@ -23,6 +23,8 @@ export interface Item {
   capturedAt: string;
   rawText?: string;
   rawJson?: Record<string, unknown>;
+  cleanCapture?: Record<string, unknown>;
+  redactionSummary?: { applied: boolean; rules: Array<{ name: string; count: number }> };
   status: 'new' | 'classified' | 'proposed' | 'built' | 'archived';
 }
 

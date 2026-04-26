@@ -12,7 +12,7 @@ export class ProposalsRepository {
     this.db.prepare(`
       INSERT INTO proposals (id, item_id, proposal_type, title, spec_md, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, itemId, proposalType, title, specMd, 'draft', now);
+    `).run(id, itemId, proposalType, title, specMd, 'awaiting_approval', now);
 
     return {
       id,
@@ -20,7 +20,7 @@ export class ProposalsRepository {
       proposalType,
       title,
       specMd,
-      status: 'draft',
+      status: 'awaiting_approval',
       createdAt: now,
     };
   }

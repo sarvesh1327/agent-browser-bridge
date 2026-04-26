@@ -16,6 +16,43 @@ export class ArtifactWriter {
   }
 
   /**
+   * Preview the paths that would be written for a proposal (no filesystem writes).
+   * Uses proposal title slug first, then item title fallback.
+   */
+  previewPaths(proposal: Proposal, item: Item): string[] {
+    switch (proposal.proposalType) {
+      case 'note': {
+        const date = new Date().toISOString().slice(0, 10);
+        const slug = this.safeSlug(proposal.title || item.title || 'untitled');
+        return [this.safePath(`notes/${date}-${slug}.md`)];
+      }
+      case 'research_brief': {
+        const slug = this.safeSlug(proposal.title || item.title || 'untitled');
+        const dir = this.safePath(`briefs/${slug}`);
+        return [path.join(dir, 'research-brief.md')];
+      }
+      case 'skill': {
+        const slug = this.safeSlug(proposal.title || item.title || 'untitled-skill');
+        const dir = this.safePath(`skills/${slug}`);
+        return [path.join(dir, 'SKILL.md')];
+      }
+      case 'project_seed': {
+        const slug = this.safeSlug(proposal.title || item.title || 'untitled-project');
+        const dir = this.safePath(`projects/${slug}`);
+        return [
+          path.join(dir, 'README.md'),
+          path.join(dir, 'design.md'),
+          path.join(dir, 'tasks.json'),
+          path.join(dir, 'source.md'),
+          path.join(dir, '.agent-bridge-artifact.json'),
+        ];
+      }
+      default:
+        throw new Error(`Unknown proposal type: ${proposal.proposalType}`);
+    }
+  }
+
+  /**
    * Write artifact files for a proposal.
    * Returns array of created file paths.
    */
@@ -44,9 +81,10 @@ export class ArtifactWriter {
     classification: StoredClassification | null, score: StoredScore | null
   ): string[] {
     const date = new Date().toISOString().slice(0, 10);
-    const slug = this.safeSlug(item.title || 'untitled');
+    const slug = this.safeSlug(proposal.title || item.title || 'untitled');
     const filePath = this.safePath(`notes/${date}-${slug}.md`);
     this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
+    this.writeManifest(path.dirname(filePath), proposal, item, [filePath]);
     return [filePath];
   }
 
@@ -54,11 +92,12 @@ export class ArtifactWriter {
     proposal: Proposal, item: Item,
     classification: StoredClassification | null, score: StoredScore | null
   ): string[] {
-    const slug = this.safeSlug(item.title || 'untitled');
+    const slug = this.safeSlug(proposal.title || item.title || 'untitled');
     const dir = this.safePath(`briefs/${slug}`);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, 'research-brief.md');
     this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
+    this.writeManifest(dir, proposal, item, [filePath]);
     return [filePath];
   }
 
@@ -66,11 +105,12 @@ export class ArtifactWriter {
     proposal: Proposal, item: Item,
     classification: StoredClassification | null, score: StoredScore | null
   ): string[] {
-    const slug = this.safeSlug(item.title || 'untitled-skill');
+    const slug = this.safeSlug(proposal.title || item.title || 'untitled-skill');
     const dir = this.safePath(`skills/${slug}`);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, 'SKILL.md');
     this.writeFile(filePath, this.generateFrontmatter(proposal, item) + proposal.specMd);
+    this.writeManifest(dir, proposal, item, [filePath]);
     return [filePath];
   }
 
@@ -78,7 +118,7 @@ export class ArtifactWriter {
     proposal: Proposal, item: Item,
     classification: StoredClassification | null, score: StoredScore | null
   ): string[] {
-    const slug = this.safeSlug(item.title || 'untitled-project');
+    const slug = this.safeSlug(proposal.title || item.title || 'untitled-project');
     const dir = this.safePath(`projects/${slug}`);
     fs.mkdirSync(dir, { recursive: true });
 
@@ -123,8 +163,10 @@ See README.md for project context.
     this.writeFile(tasksPath, JSON.stringify(tasks, null, 2));
     paths.push(tasksPath);
 
-    // source.md
+    // source.md (sanitized / structured only — avoid raw DOM dumps)
     const sourcePath = path.join(dir, 'source.md');
+    const cc = item.cleanCapture as any;
+    const mainText = typeof cc?.mainText === 'string' ? cc.mainText : '';
     const sourceContent = `# Source Context
 
 - **URL:** ${item.sourceUri}
@@ -134,11 +176,24 @@ See README.md for project context.
 - **Content kind:** ${classification?.contentKind || 'unclassified'}
 - **Score:** ${score?.total?.toFixed(2) || 'N/A'}
 
-## Raw Content
-${(item.rawText || '').slice(0, 5000)}${(item.rawText || '').length > 5000 ? '\n\n...(truncated)' : ''}
+## Structured evidence
+
+### Main text (cleaned)
+${mainText.slice(0, 4000)}${mainText.length > 4000 ? '\n\n...(truncated)' : ''}
 `;
     this.writeFile(sourcePath, sourceContent);
     paths.push(sourcePath);
+
+    // manifest
+    const manifestPath = path.join(dir, '.agent-bridge-artifact.json');
+    this.writeFile(manifestPath, JSON.stringify({
+      proposalId: proposal.id,
+      itemId: item.id,
+      artifactType: proposal.proposalType,
+      createdAt: new Date().toISOString(),
+      paths,
+    }, null, 2));
+    paths.push(manifestPath);
 
     return paths;
   }
@@ -202,5 +257,16 @@ created_at: "${new Date().toISOString()}"
 ---
 
 `;
+  }
+
+  private writeManifest(dir: string, proposal: Proposal, item: Item, paths: string[]) {
+    const manifestPath = path.join(dir, '.agent-bridge-artifact.json');
+    this.writeFile(manifestPath, JSON.stringify({
+      proposalId: proposal.id,
+      itemId: item.id,
+      artifactType: proposal.proposalType,
+      createdAt: new Date().toISOString(),
+      paths,
+    }, null, 2));
   }
 }

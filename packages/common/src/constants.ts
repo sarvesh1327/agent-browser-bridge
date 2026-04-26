@@ -54,3 +54,21 @@ export const MAX_RAW_TEXT_LENGTH = 200_000;
 // ─── Artifact workspace ──────────────────────────────────────────────────────
 
 export const DEFAULT_WORKSPACE_DIR = './workspace';
+
+// ─── Proposal required sections (custom proposals) ───────────────────────────
+
+export const REQUIRED_PROPOSAL_SECTIONS = {
+  note: ['## Source', '## Summary'],
+  research_brief: ['## Question or Idea', '## Source Context', '## Unknowns'],
+  skill: ['## When to Use', '## Inputs', '## Procedure', '## Guardrails', '## Tests/Checks'],
+  // Includes extra sections requested for roadmap ergonomics:
+  // Constraints + Acceptance Criteria are mandatory for project_seed custom proposals.
+  project_seed: [
+    '## Goal',
+    '## Motivation',
+    '## Implementation Tasks',
+    '## Expected Demo',
+    '## Constraints',
+    '## Acceptance Criteria',
+  ],
+} as const;

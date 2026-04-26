@@ -5,14 +5,14 @@ import type { Artifact } from '@agent-bridge/common';
 export class ArtifactsRepository {
   constructor(private db: Database.Database) {}
 
-  create(proposalId: string, artifactType: string, filePath: string): Artifact {
+  create(proposalId: string, itemId: string, artifactType: string, filePath: string): Artifact {
     const id = uuidv7();
     const now = new Date().toISOString();
 
     this.db.prepare(`
-      INSERT INTO artifacts (id, proposal_id, artifact_type, path, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(id, proposalId, artifactType, filePath, now);
+      INSERT INTO artifacts (id, proposal_id, item_id, artifact_type, path, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, proposalId, itemId, artifactType, filePath, now);
 
     return {
       id,

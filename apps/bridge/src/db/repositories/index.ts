@@ -7,3 +7,4 @@ export { ArtifactsRepository } from './artifacts.js';
 export { RunsRepository } from './runs.js';
 export { AuditEventsRepository } from './auditEvents.js';
 export * from './pairedClients.js';
+export { WebhookDeliveriesRepository } from './webhookDeliveries.js';

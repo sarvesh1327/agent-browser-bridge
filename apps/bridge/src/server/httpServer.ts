@@ -6,12 +6,14 @@ import { createCaptureRoutes } from './routes/captures.js';
 import { createItemRoutes } from './routes/items.js';
 import { createProposalRoutes } from './routes/proposals.js';
 import { createApprovalRoutes } from './routes/approvals.js';
+import { createClientAdminRoutes } from './routes/clients.js';
 import { authMiddleware } from '../auth/tokens.js';
 import { requestIdMiddleware, errorHandler } from './middleware.js';
 import { PairingManager } from '../auth/pairing.js';
 import { AuditLogger } from '../audit/auditLogger.js';
 import { PolicyEngine } from '../policies/policyEngine.js';
 import * as repos from '../db/repositories/index.js';
+import { createWebhookDispatcher } from './webhooks.js';
 
 export function createServer(db: Database.Database, workspaceDir: string): express.Express {
   const app = express();
@@ -45,6 +47,7 @@ export function createServer(db: Database.Database, workspaceDir: string): expre
   const pairingManager = new PairingManager(pairedClientsRepo);
   const auditLogger = new AuditLogger(db);
   const policyEngine = new PolicyEngine();
+  const webhookDispatch = createWebhookDispatcher(db, auditLogger, pairingManager.getBridgeId());
 
   // Health check (no auth required)
   app.get('/health', (_req, res) => {
@@ -62,13 +65,22 @@ export function createServer(db: Database.Database, workspaceDir: string): expre
   app.use('/api', authMiddleware(pairingManager));
 
   // API routes (auth required)
-  app.use('/api', createCaptureRoutes(itemsRepo, auditLogger));
+  app.use('/api', createCaptureRoutes(itemsRepo, auditLogger, webhookDispatch));
   app.use('/api', createItemRoutes(itemsRepo, classificationsRepo, scoresRepo, auditLogger));
   app.use('/api', createProposalRoutes(
     proposalsRepo, itemsRepo, classificationsRepo, scoresRepo,
     approvalsRepo, artifactsRepo, auditLogger, policyEngine, workspaceDir
   ));
-  app.use('/api', createApprovalRoutes(approvalsRepo, proposalsRepo, auditLogger));
+  // Record MCP tool calls (best-effort) for audit visibility
+  app.use('/api', (req, _res, next) => {
+    const client = (req as any).pairedClient as { client_type?: string } | undefined;
+    if (client?.client_type === 'mcp_agent') {
+      auditLogger.log('mcp_tool_called', 'mcp_agent', { metadata: { method: req.method, path: req.path } });
+    }
+    next();
+  });
+  app.use('/api', createApprovalRoutes(approvalsRepo, proposalsRepo, itemsRepo, auditLogger, webhookDispatch, workspaceDir));
+  app.use('/api', createClientAdminRoutes(pairedClientsRepo, auditLogger));
 
   // Error handler
   app.use(errorHandler);

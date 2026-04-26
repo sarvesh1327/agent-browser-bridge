@@ -50,6 +50,20 @@ export class ApprovalsRepository {
     ).run(decision, now, id);
   }
 
+  /**
+   * Consumes an allow_once approval. Returns true if consumption succeeded.
+   * Safe for repeated calls (only first one wins).
+   */
+  consumeAllowOnce(id: string): boolean {
+    const now = new Date().toISOString();
+    const result = this.db.prepare(
+      `UPDATE approvals
+       SET consumed_at = ?
+       WHERE id = ? AND decision = 'allow_once' AND consumed_at IS NULL`
+    ).run(now, id);
+    return result.changes > 0;
+  }
+
   private rowToApproval(row: any): Approval {
     return {
       id: row.id,
