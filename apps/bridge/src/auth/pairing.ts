@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { PAIRING_CODE_LENGTH, PAIRING_EXPIRY_MS, ACCESS_TOKEN_BYTES } from '@agent-bridge/common';
+import type { PairedClientsRepository, PairedClientRecord } from '../db/repositories/index.js';
 
 interface PairingSession {
   sessionId: string;
@@ -10,12 +11,8 @@ interface PairingSession {
   confirmed: boolean;
 }
 
-interface PairedClient {
-  extensionId: string;
-  clientName: string;
-  accessToken: string;
-  bridgeId: string;
-  pairedAt: Date;
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 /**
@@ -26,10 +23,9 @@ interface PairedClient {
  */
 export class PairingManager {
   private sessions = new Map<string, PairingSession>();
-  private pairedClients = new Map<string, PairedClient>(); // token → client
   private bridgeId: string;
 
-  constructor() {
+  constructor(private repo: PairedClientsRepository) {
     this.bridgeId = crypto.randomUUID();
   }
 
@@ -82,15 +78,20 @@ export class PairingManager {
 
     // Generate access token
     const accessToken = crypto.randomBytes(ACCESS_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(accessToken);
 
-    // Store paired client
-    this.pairedClients.set(accessToken, {
-      extensionId: session.extensionId,
-      clientName: session.clientName,
-      accessToken,
-      bridgeId: this.bridgeId,
-      pairedAt: new Date(),
-    });
+    const client: PairedClientRecord = {
+      id: crypto.randomUUID(),
+      extension_id: session.extensionId,
+      client_name: session.clientName,
+      token_hash: tokenHash,
+      bridge_id: this.bridgeId,
+      created_at: new Date().toISOString(),
+      last_seen_at: null,
+      revoked_at: null,
+    };
+
+    this.repo.create(client);
 
     // Mark session confirmed and clean up
     session.confirmed = true;
@@ -105,15 +106,23 @@ export class PairingManager {
   /**
    * Validate an access token.
    */
-  validateToken(token: string): PairedClient | null {
-    return this.pairedClients.get(token) || null;
+  validateToken(token: string): PairedClientRecord | null {
+    const tokenHash = hashToken(token);
+    return this.repo.findByTokenHash(tokenHash) || null;
+  }
+
+  /**
+   * Touch last seen for a client
+   */
+  touchClient(id: string): void {
+    this.repo.touch(id);
   }
 
   /**
    * Check if any client is currently paired.
    */
   isPaired(): boolean {
-    return this.pairedClients.size > 0;
+    return this.repo.listActive().length > 0;
   }
 
   /**

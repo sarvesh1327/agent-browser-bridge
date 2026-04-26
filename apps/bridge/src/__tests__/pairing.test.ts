@@ -1,11 +1,33 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import Database from 'better-sqlite3';
 import { PairingManager } from '../auth/pairing.js';
+import { PairedClientsRepository } from '../db/repositories/pairedClients.js';
 
 describe('PairingManager', () => {
+  let db: Database.Database;
+  let repo: PairedClientsRepository;
   let manager: PairingManager;
 
   beforeEach(() => {
-    manager = new PairingManager();
+    db = new Database(':memory:');
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS paired_clients (
+        id TEXT PRIMARY KEY,
+        extension_id TEXT NOT NULL,
+        client_name TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        bridge_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_seen_at TEXT,
+        revoked_at TEXT
+      );
+    `);
+    repo = new PairedClientsRepository(db);
+    manager = new PairingManager(repo);
+  });
+
+  afterEach(() => {
+    db.close();
   });
 
   it('generates pairing code and session', () => {
@@ -26,7 +48,6 @@ describe('PairingManager', () => {
   it('rejects wrong pairing code', () => {
     const start = manager.startPairing('test-ext-id', 'Test Client');
     const confirm = manager.confirmPairing(start.pairingSessionId, '000000');
-    // Only fails if the random code isn't 000000
     if (start.pairingCode !== '000000') {
       expect(confirm).toBeNull();
     }
@@ -44,7 +65,7 @@ describe('PairingManager', () => {
 
     const client = manager.validateToken(confirm!.accessToken);
     expect(client).not.toBeNull();
-    expect(client!.extensionId).toBe('test-ext-id');
+    expect(client!.extension_id).toBe('test-ext-id');
   });
 
   it('rejects invalid token', () => {

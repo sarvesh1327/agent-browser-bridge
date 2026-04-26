@@ -76,6 +76,58 @@ export function createProposalRoutes(
   });
 
   /**
+   * POST /api/items/:id/proposals/custom
+   * Create a custom proposal authored by Hermes/MCP.
+   */
+  router.post('/items/:id/proposals/custom', (req, res) => {
+    const item = itemsRepo.getById(req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Item not found' });
+      return;
+    }
+
+    const { proposalType, title, specMd } = req.body;
+    if (!proposalType || !title || !specMd) {
+      res.status(400).json({ error: 'Missing required fields' });
+      return;
+    }
+
+    const proposal = proposalsRepo.create(item.id, proposalType, title, specMd);
+    auditLogger.logProposalCreated(item.id, proposal.id);
+
+    // Create approval record for the custom proposal
+    const approval = approvalsRepo.create(
+      proposal.id,
+      'draft',
+      item.domain,
+      JSON.stringify({ proposalType, itemId: item.id })
+    );
+    auditLogger.logApprovalCreated(approval.id, proposal.id);
+
+    // Update item status
+    itemsRepo.updateStatus(item.id, 'proposed');
+
+    console.log(`📋 Custom proposal created: "${title}" [${proposalType}]`);
+
+    res.status(201).json({
+      proposal: {
+        id: proposal.id,
+        itemId: item.id,
+        proposalType,
+        title,
+        specMd,
+        status: 'awaiting_approval',
+        createdAt: proposal.createdAt,
+      },
+      approval: {
+        id: approval.id,
+        actionClass: 'draft',
+        decision: 'pending',
+      }
+    });
+  });
+
+  /**
    * GET /api/proposals/:id
    * Get proposal details.
    */

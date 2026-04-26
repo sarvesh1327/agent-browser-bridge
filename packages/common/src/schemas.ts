@@ -39,6 +39,24 @@ export const CapturePayloadSchema = z.object({
 });
 export type CapturePayload = z.infer<typeof CapturePayloadSchema>;
 
+export const CaptureDraftSchema = z.object({
+  mode: z.enum(["current_page", "selection", "visible_thread"]),
+  url: z.string().url(),
+  domain: z.string(),
+  title: z.string().optional(),
+  capturedAt: z.string().datetime(),
+  visibleText: z.string().max(200_000),
+  selectedText: z.string().optional(),
+  threadItems: z.array(z.object({
+    author: z.string().optional(),
+    text: z.string(),
+    url: z.string().optional()
+  })).optional(),
+  metadata: z.record(z.unknown()).optional()
+});
+export type CaptureDraft = z.infer<typeof CaptureDraftSchema>;
+
+
 // ─── Classification ──────────────────────────────────────────────────────────
 
 export const ContentKindSchema = z.enum([
@@ -113,6 +131,7 @@ export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
 
 export const ApprovalResponseSchema = z.object({
   decision: z.enum(['allow_once', 'allow_run', 'deny']),
+  editedSpecMd: z.string().optional(),
 });
 export type ApprovalResponse = z.infer<typeof ApprovalResponseSchema>;
 
